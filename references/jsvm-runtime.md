@@ -52,6 +52,12 @@ fires for every write including your own `$app.save()` calls from a cron.
 | `onBootstrap` | startup, after the app is initialized | one-time setup; **call `e.next()` first**, the app isn't ready before it |
 | `onMailerSend`, `onRealtimeConnectRequest`, `onFileDownloadRequest` | as named | mail interception, connection policy, download policy |
 
+**`e.request` exists only in custom routes.** In every event hook above it is
+`undefined`; the request sits one level down. Use `e.requestInfo()` for headers,
+query and body, and `e.requestEvent.request` for the rest:
+`e.requestEvent.request.cookie("name")`. Inside a `try`/`catch` guard the
+mistake is silent: the hook refuses everybody.
+
 Tags (the trailing collection names) match against collection id **or** name;
 without them the hook fires for every collection.
 
@@ -100,7 +106,9 @@ optional data map:
 throw new BadRequestError("Quota exceeded.", { plan: "free", limit: 5 })
 ```
 
-Anything else that throws becomes a 500 with an opaque body, so wrap external
+Anything else that throws becomes a bare 400, "Something went wrong while
+processing your request.", with the reason hidden. To find it, catch the error,
+`console.log(String(err))` and read the server's output. Wrap external
 calls and convert their failures into an error whose message tells the user what
 to do next.
 
@@ -122,6 +130,10 @@ $app.delete(record)
 
 **Always bind user input with `{:param}` + a params object.** String-concatenating
 into a filter is injectable.
+
+**Whatever is not a field starts with `@` in a sort or filter.** `rowid` is refused
+(`invalid sort field "rowid"`); `created,@rowid` keeps insertion order when two
+records share a timestamp.
 
 Typed reads: `record.getString(f)`, `getBool`, `getInt`, `getFloat`,
 `getDateTime`, `getStringSlice`. For a `json` field, `record.get(f)` returns a
