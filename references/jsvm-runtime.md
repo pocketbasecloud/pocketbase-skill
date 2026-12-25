@@ -91,6 +91,9 @@ routerAdd("POST", "/api/reports/{id}/publish", (e) => {
   `$apis.requireSuperuserAuth()`, `$apis.bodyLimit(bytes)`.
 - Path params: `{id}` in the pattern, `e.request.pathValue("id")` to read.
 - Query: `e.requestInfo().query`, headers: `e.requestInfo().headers` (lowercased).
+- **A key of your own does not go into `Authorization`.** Since 0.42 PocketBase
+  answers 401 to any token there that is not its own, before the route runs.
+  Use a header such as `X-Api-Key` and compare with `$security.equal`.
 - Respond with `e.json(status, obj)`, `e.string`, `e.html`, `e.redirect`,
   `e.noContent`. Return the result.
 - Custom routes are **not** covered by collection API rules. Whatever the rule
