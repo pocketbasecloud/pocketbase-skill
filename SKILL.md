@@ -43,8 +43,8 @@ names a virtual `pb.js`). Shared code lives in a module, `require`d **inside**
 the handler. A `.pb.js` file holds registration calls and nothing else.
 
 Four silent-failure rules:
-- **`e.request` is `undefined` in event hooks.** Only custom routes have it; a hook
-  uses `e.requestInfo()` or `e.requestEvent.request`.
+- **`e.request` exists only in custom routes.** `...Request` hooks use
+  `e.requestInfo()` or `e.requestEvent.request`; model and app hooks have none.
 - **`e.next()` or the request dies.** Work before it runs pre-validation, after
   it runs post-write; omit it and the request stops — the usual "my hook did
   everything and swallowed the request".
