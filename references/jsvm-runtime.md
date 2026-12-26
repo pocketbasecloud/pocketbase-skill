@@ -52,6 +52,12 @@ fires for every write including your own `$app.save()` calls from a cron.
 | `onBootstrap` | startup, after the app is initialized | one-time setup; **call `e.next()` first**, the app isn't ready before it |
 | `onMailerSend`, `onRealtimeConnectRequest`, `onFileDownloadRequest` | as named | mail interception, connection policy, download policy |
 
+**Where the request is depends on the kind of hook.** Custom routes have
+`e.request`. Hooks named `...Request` have `e.requestInfo()` for headers, query
+and body, and `e.requestEvent.request` for the rest (cookies, method, address).
+Model and app hooks (`onRecordCreate`, `onBootstrap`, ...) also run for writes
+from code and have no request, so a rule about the caller does not belong there.
+
 Tags (the trailing collection names) match against collection id **or** name;
 without them the hook fires for every collection.
 
@@ -85,6 +91,18 @@ routerAdd("POST", "/api/reports/{id}/publish", (e) => {
   `$apis.requireSuperuserAuth()`, `$apis.bodyLimit(bytes)`.
 - Path params: `{id}` in the pattern, `e.request.pathValue("id")` to read.
 - Query: `e.requestInfo().query`, headers: `e.requestInfo().headers` (lowercased).
+- **`Authorization` is for PocketBase's own tokens.** Since 0.42 any other value
+  there (API key, webhook secret, another provider's token) gets a 401 before
+  the handler runs, even on a public route. If you choose the header, use another
+  one, such as `X-Api-Key`. If the caller fixes it, check it in a middleware of
+  that route, which runs earlier, then `e.request.header.del("Authorization")`
+  and `return e.next()`.
+- Compare secrets with `$security.equal`, never `===`, and refuse every call
+  while the secret is not set: an unset environment value is an empty string.
+- **A proxy in front can replace response headers.** PocketBase Cloud sets
+  `Content-Security-Policy` (only `frame-ancestors`), `Referrer-Policy` and the
+  `X-` security headers itself. Put a page's own policy in a `<meta>` tag before
+  any script, and check headers on the deployed address.
 - Respond with `e.json(status, obj)`, `e.string`, `e.html`, `e.redirect`,
   `e.noContent`. Return the result.
 - Custom routes are **not** covered by collection API rules. Whatever the rule
@@ -100,7 +118,10 @@ optional data map:
 throw new BadRequestError("Quota exceeded.", { plan: "free", limit: 5 })
 ```
 
-Anything else that throws becomes a 500 with an opaque body, so wrap external
+Anything else that throws becomes a bare 400, "Something went wrong while
+processing your request.", with the reason hidden. Log the unexpected before
+answering, `console.log(String(err))`: a `catch` that only refuses or returns a
+default makes a bug look like a normal answer. Wrap external
 calls and convert their failures into an error whose message tells the user what
 to do next.
 
@@ -122,6 +143,11 @@ $app.delete(record)
 
 **Always bind user input with `{:param}` + a params object.** String-concatenating
 into a filter is injectable.
+
+**Sorts accept the collection's fields, `@rowid` and `@random`**, not other SQL
+columns such as `rowid`. When order matters, add a second sort key: records
+written in the same moment share a `created`, so `created,@rowid` is stable where
+`created` alone is not.
 
 Typed reads: `record.getString(f)`, `getBool`, `getInt`, `getFloat`,
 `getDateTime`, `getStringSlice`. For a `json` field, `record.get(f)` returns a
